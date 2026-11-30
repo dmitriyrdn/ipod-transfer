@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ipod_transfer import META, component, main, plan, read_library, verified_copy
+from ipod_transfer import META, component, copy_file, main, plan, read_library, verified_copy
 
 
 def block(tag, length, payload=b"", *, count=None, numbers=None):
@@ -113,6 +113,16 @@ class TransferTests(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "disconnected"):
             verified_copy(BrokenStream(b"partial"), self.dest / "song.mp3")
         self.assertEqual(list(self.dest.iterdir()), [])
+
+    def test_transient_read_failure_reopens_source(self):
+        calls = []
+        def transient(stream, target):
+            calls.append(stream.read(1))
+            if len(calls) == 1:
+                raise OSError("device busy")
+        with patch("ipod_transfer.verified_copy", side_effect=transient), patch("ipod_transfer.time.sleep"):
+            copy_file(self.music / "ABCD.mp3", self.dest / "copy.mp3")
+        self.assertEqual(calls, [b"A", b"A"])
 
 
 if __name__ == "__main__":

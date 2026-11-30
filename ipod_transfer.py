@@ -11,6 +11,7 @@ import shutil
 import struct
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 
 from mutagen import File as audio_tags, MutagenError
@@ -214,6 +215,19 @@ def verified_copy(stream, target):
         staging.unlink(missing_ok=True)
 
 
+def copy_file(source, target):
+    for attempt in range(1, 4):
+        try:
+            with source.open("rb") as stream:
+                verified_copy(stream, target)
+            return
+        except OSError as exc:
+            if attempt == 3 or not source.is_file():
+                raise OSError(f"{source} -> {target}: {exc}") from exc
+            print(f"Retrying {source.name} after I/O error: {exc}", file=sys.stderr, flush=True)
+            time.sleep(attempt)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", help="mounted iPod root")
@@ -256,15 +270,22 @@ def main(argv=None):
     if shutil.disk_usage(ancestor).free < remaining + len(xml):
         raise OSError("Insufficient destination space")
     for source, output in archive:
-        with source.open("rb") as stream:
-            verified_copy(stream, output)
+        copy_file(source, output)
     if digest(safe_path(dest, Path(META) / "iTunes/iTunesDB")) != hashlib.sha256(data).digest():
         raise ValueError("iTunesDB changed during export. Try again with syncing paused.")
+    failed = []
     for i, (source, output) in enumerate(jobs, 1):
-        with source.open("rb") as stream:
-            verified_copy(stream, output)
+        try:
+            copy_file(source, output)
+        except OSError as exc:
+            if not db.is_file() or not dest.is_dir() or not shutil.disk_usage(dest).free:
+                raise
+            print(f"Failed: {exc}", file=sys.stderr, flush=True)
+            failed.append(source)
         if i == 1 or i % 100 == 0 or i == len(jobs):
-            print(f"Verified {i:,}/{len(jobs):,} tracks", flush=True)
+            print(f"Verified {i - len(failed):,}/{len(jobs):,} tracks", flush=True)
+    if failed:
+        raise OSError(f"{len(failed)} tracks failed, including {failed[0]}. Re-run to retry.")
     verified_copy(io.BytesIO(xml), index)
     print(f"Library metadata: {index}")
 

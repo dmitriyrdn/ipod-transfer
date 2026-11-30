@@ -38,6 +38,8 @@ You can also run `.\.venv\Scripts\python.exe ipod_transfer.py` with the same arg
 
 Each new file is hashed during copying. The tool reads the destination back and verifies its SHA-256 before giving it the final filename. Re-running with the same paths compares existing files against the source and continues. A different file at an intended path stops the export. Choose a fresh destination for a changed library. A hard power loss can leave a temporary `.ipod-*.part` file.
 
+Transient I/O failures get up to three attempts. If an individual track remains unreadable, the tool reports its path, continues copying the other tracks, and exits with an error. The library XML is written after every track has been verified.
+
 Supports mounted iPods with an uncompressed, little-endian `iPod_Control/iTunes/iTunesDB`. Preview checks that all media files are accounted for. An unavailable track, an unindexed file, an unsupported database or insufficient space produces an error. The export preserves existing media formats and any existing DRM.
 
 Run the regression suite with `.\.venv\Scripts\python.exe -m unittest -v`. Binary layout reference: [libgpod's iTunesDB reader](https://github.com/gtkpod/libgpod/blob/master/src/itdb_itunesdb.c).
