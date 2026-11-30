@@ -1,5 +1,7 @@
 # iPod Transfer
 
+> **Use at your own risk.** This script was entirely vibe-coded.
+
 Export a disk-mode iPod to a PC. The tool reads the classic iTunesDB, matches each track to its file under `iPod_Control/Music`, and copies it into an artist and album folder. It opens the iPod read-only.
 
 ## Run on Windows
