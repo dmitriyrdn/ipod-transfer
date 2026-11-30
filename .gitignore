@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.part
+*.mp3
+*.m4a
+_iPod Metadata/
